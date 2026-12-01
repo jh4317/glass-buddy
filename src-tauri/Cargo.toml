@@ -1,0 +1,23 @@
+[package]
+name = "glass-buddy"
+version = "0.1.0"
+description = "Glass Buddy - team schedule app with an agent console"
+edition = "2021"
+
+[lib]
+# the _lib suffix avoids a name clash with the binary on Windows
+name = "glass_buddy_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+# PC: API keys go to the OS credential store (Windows Credential Manager / macOS Keychain / Secret Service)
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }

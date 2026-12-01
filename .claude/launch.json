@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "glass-buddy",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["dev-server.py"],
+      "port": 5174
+    }
+  ]
+}

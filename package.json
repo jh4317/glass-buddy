@@ -1,0 +1,17 @@
+{
+  "name": "glass-buddy",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "web": "python dev-server.py",
+    "app": "tauri dev",
+    "build": "tauri build",
+    "android:init": "tauri android init",
+    "android": "tauri android dev",
+    "android:build": "tauri android build --apk",
+    "icons": "tauri icon app-icon.svg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "layout": { "windowCrop": 0.4 },
+  "emotions": {
+    "idle":    { "expression": "F01" },
+    "happy":   { "expression": "F05" },
+    "excited": { "expression": "F02" },
+    "cheer":   { "expression": "F02" },
+    "worried": { "expression": "F04" },
+    "annoyed": { "expression": "F03" },
+    "shy":     { "expression": "F07" },
+    "sleepy":  { "expression": "F08" }
+  },
+  "motions": {
+    "pat": ["TapBody"],
+    "bounce": ["TapBody"],
+    "jump": ["TapBody"],
+    "shake": ["TapBody"],
+    "wiggle": ["TapBody"]
+  },
+  "hitAreas": { "Head": "head", "Body": "body" }
+}
