@@ -20,13 +20,14 @@
 | `web/js/reactions.js`, `web/js/i18n.js` | 일정에 따른 캐릭터 반응, 한/영 문자열 |
 | `dev-server.py` | 브라우저 개발 서버 (포트 5174). `.env`의 키를 붙여 모델 요청을 중계 |
 | `src-tauri/` | Tauri 2 앱 (Rust). 키 보관 + 모델 REST 호출 |
+| `tools/build_standalone.py` | `web/`을 `dist/glass-buddy.html` 한 파일로 묶음 (file://로 실행). `web/` 소스는 건드리지 않음 |
 
 ## 지켜야 할 것
 
 1. **브랜치**: `main`에 직접 커밋하지 않습니다. Claude는 `cloud-dev`, Gemini는 `gemini-dev`에서 작업합니다. 상대 브랜치에는 push하지 않고, 합칠 때는 사용자에게 먼저 묻습니다.
 2. **시작 전과 끝난 뒤**: 작업 전에 `git pull`로 최신 상태를 받고, 끝나면 커밋하고 push합니다. 다른 AI가 바꾼 파일을 되돌리거나 덮어쓰지 마세요.
 3. **API 키**: 절대 커밋하지 않고(`.env`는 gitignore됨), 웹 화면 쪽(JS)으로 보내지도 않습니다. 키는 `dev-server.py`나 Tauri 백엔드만 다룹니다.
-4. **빌드 단계 없음**: `web/`은 순수 ES 모듈입니다. 번들러, 프레임워크, npm 런타임 의존성을 추가하지 마세요.
+4. **빌드 단계 없음**: `web/`은 순수 ES 모듈입니다. 번들러, 프레임워크, npm 런타임 의존성을 추가하지 마세요. 단일 파일 버전은 `tools/build_standalone.py`가 만들므로, 모듈 import는 `./x.js` 같은 상대 경로로 쓰고, 로컬 파일을 새로 fetch하면 그 스크립트도 확인하세요.
 5. **디자인**: 레트로 코발트(#1f3bff)/검정/흰색, 딱딱한 그림자. 이모지는 쓰지 않고, 아이콘은 인라인 SVG로 그립니다. 세로 휴대폰 화면 기준입니다.
 6. **두 언어**: 화면 문구는 한국어와 영어를 모두 넣습니다 (`i18n.js`, 또는 `agent.js`의 `S`).
 7. **모델 설정**: Claude 모델 id와 요청 형식은 `web/js/llm.js`, Anthropic API 버전은 `src-tauri/src/lib.rs`에 있습니다. 이유 없이 바꾸지 마세요.

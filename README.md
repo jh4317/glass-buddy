@@ -10,6 +10,7 @@
 | `web/js/llm.js` | 모델 요청을 만드는 곳. 키는 다루지 않음 |
 | `src-tauri/` | PC·휴대폰 앱 껍데기 (Tauri 2, Rust). 키 보관 + 모델 호출 |
 | `dev-server.py` | 브라우저 개발용 서버. 키는 `.env`에서 읽음 |
+| `tools/build_standalone.py` | `web/`을 HTML 파일 하나로 묶음 (서버 없이 더블클릭으로 실행) |
 
 ## 1. 브라우저로 개발
 
@@ -18,6 +19,18 @@ python dev-server.py
 ```
 
 `.env.example`을 `.env`로 복사해서 `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`를 넣고 서버를 다시 시작하면 에이전트가 동작합니다.
+
+## 1-1. 서버 없이 파일로 실행
+
+```
+python tools/build_standalone.py
+```
+
+`dist/glass-buddy.html`이 만들어집니다. 이 파일 하나만 있으면 더블클릭으로 Chrome/Edge/Firefox에서 열립니다 (다른 PC로 복사해도 됨).
+
+- `web/`을 고친 뒤에는 다시 실행해야 반영됩니다. `dist/`는 git에 올리지 않습니다.
+- 에이전트는 키를 가진 서버나 앱이 필요해서 이 파일에서는 꺼져 있습니다.
+- 일정 데이터는 브라우저마다, 그리고 열어 둔 방식(파일 / dev 서버)마다 따로 저장됩니다.
 
 ## 2. PC 앱 (Windows)
 
