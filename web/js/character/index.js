@@ -17,8 +17,10 @@ const LINES = {
 const CONFETTI = ['#1f3bff', '#0b0b14', '#e6eaff', '#1f3bff', '#0b0b14'];
 
 export class CharacterController {
-  constructor({ stage, bubble, phone, fxLayer }) {
-    Object.assign(this, { stage, bubble, phone, fxLayer });
+  constructor({ stage, bubble, line = null, voice = null, phone, fxLayer }) {
+    // line: the docked buddy's speech row; bubble: the floating balloon used when expanded;
+    // voice: a screen-reader-only live region that gets each line once, as plain text
+    Object.assign(this, { stage, bubble, line, voice, phone, fxLayer });
     this.baseline = 'idle';
     this.renderer = null;
     this.kind = null;
@@ -36,6 +38,11 @@ export class CharacterController {
     clearTimeout(this._sayTimer);
     this._emoTimer = null;
     this.bubble.classList.remove('show');
+    if (this.line) {
+      this.line.replaceChildren();
+      this.line.classList.remove('open', 'stale');
+      this._setMore(false);
+    }
     this.fxLayer.replaceChildren();
     this.renderer?.destroy();
     this.renderer = null;
@@ -88,23 +95,77 @@ export class CharacterController {
   motion(name) { this.renderer?.playMotion(name); }
   setFocus(f) { this.renderer?.setFocus?.(f); setTimeout(() => this.bubble.classList.contains('show') && this._placeBubble(), 650); }
 
-  /* ───── speech bubble ───── */
-  say(text, ms = 3800) {
-    if (!this.renderer) return;
-    // HUD-style "typed" message: every character is in the layout from the start
-    // (so the bubble doesn't resize), and fades in one after another
-    this.bubble.setAttribute('aria-label', text);
-    this.bubble.replaceChildren(...[...text].map((c, i) => {
+  /* ───── speech: docked line or floating bubble ───── */
+  // HUD-style "typed" message: every character is in the layout from the start
+  // (so the box doesn't resize), and fades in one after another. The per-character spans
+  // are hidden from screen readers; the plain text goes to the `voice` live region instead.
+  _typed(text) {
+    const wrap = document.createElement('span');
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.append(...[...text].map((c, i) => {
       const s = document.createElement('span');
       s.className = 'tw';
       s.textContent = c;
       s.style.animationDelay = `${i * 14}ms`;
       return s;
     }));
+    return wrap;
+  }
+  _docked() { return !!this.line && !this.phone.classList.contains('buddy-max'); }
+  say(text, ms = 3800) {
+    if (!this.renderer) return;
+    clearTimeout(this._sayTimer);
+    if (this.voice) this.voice.textContent = text;
+    if (this._docked()) {
+      // docked: the line stays after its moment (dimmed) so the strip never goes blank
+      this.bubble.classList.remove('show');
+      const line = this.line;
+      line.dataset.text = text;
+      line.replaceChildren(this._typed(text));
+      line.classList.remove('stale', 'open');
+      this._setMore(false); // measured again below, or when the dock is next shown
+      this._syncLine();
+      this._sayTimer = setTimeout(() => line.classList.add('stale'), ms);
+      return;
+    }
+    this.bubble.replaceChildren(this._typed(text));
     this._placeBubble();
     this.bubble.classList.add('show');
-    clearTimeout(this._sayTimer);
     this._sayTimer = setTimeout(() => this.bubble.classList.remove('show'), ms);
+  }
+  // Re-check whether the line is clamped. Runs after each line and whenever the line's box
+  // changes size (the dock coming back from collapsed, the screen width changing).
+  _syncLine() {
+    const line = this.line;
+    if (!line.clientHeight) { // dock not shown (collapsed / expanded): close an open line
+      if (line.classList.contains('open')) line.classList.remove('open');
+      return;
+    }
+    if (line.classList.contains('open')) return;
+    this._setMore(line.scrollHeight > line.clientHeight + 1);
+  }
+  // a clamped line becomes a button that opens the full text (mouse, touch and keyboard)
+  _setMore(more) {
+    const line = this.line;
+    line.classList.toggle('more', more);
+    if (more) {
+      line.setAttribute('role', 'button');
+      line.tabIndex = 0;
+      line.setAttribute('aria-expanded', String(line.classList.contains('open')));
+      line.setAttribute('aria-label', line.dataset.text || '');
+    } else {
+      for (const a of ['role', 'tabindex', 'aria-expanded', 'aria-label']) line.removeAttribute(a);
+    }
+  }
+  // tap a clamped line to read all of it; it stays fresh while open
+  _toggleLine() {
+    const line = this.line;
+    if (!line.classList.contains('more')) return;
+    const open = line.classList.toggle('open');
+    line.setAttribute('aria-expanded', String(open));
+    clearTimeout(this._sayTimer);
+    if (open) line.classList.remove('stale');
+    else this._sayTimer = setTimeout(() => line.classList.add('stale'), 2000);
   }
   _placeBubble() {
     const a = this.renderer.getHeadAnchor();
@@ -190,6 +251,13 @@ export class CharacterController {
   }
 
   _bindInput() {
+    if (this.line) {
+      this.line.addEventListener('click', () => this._toggleLine());
+      this.line.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && this.line.classList.contains('more')) { e.preventDefault(); this._toggleLine(); }
+      });
+      new ResizeObserver(() => this._syncLine()).observe(this.line);
+    }
     let down = null;
     this.stage.addEventListener('pointerdown', (e) => {
       if (!this.renderer) return;

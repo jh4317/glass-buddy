@@ -366,39 +366,20 @@ export function initUI({ phone, settings, onSettings }) {
 
   function renderAll() { renderChrome(); renderContent(); applyBuddy(); }
 
-  /* ───── buddy window ───── */
-  const bwin = $('#bwin');
+  /* ───── buddy dock ───── */
+  // 'normal' = docked strip above the tabs, 'max' = large overlay window, 'min' = round button.
+  // The dock has a fixed place, so the old dragged position (state.pos) is no longer applied;
+  // it stays in saved data untouched so older builds reading the same storage keep working.
   function applyBuddy() {
     phone.classList.toggle('buddy-min', state.buddy === 'min');
     phone.classList.toggle('buddy-max', state.buddy === 'max');
     phone.classList.toggle('buddy-hidden', !!settings.hidden);
     $('#btask').hidden = !(state.buddy === 'min' && !settings.hidden);
-    if (state.pos && state.buddy === 'normal') { bwin.style.left = `${state.pos.x}px`; bwin.style.top = `${state.pos.y}px`; bwin.style.right = 'auto'; bwin.style.bottom = 'auto'; }
-    else { bwin.style.left = ''; bwin.style.top = ''; bwin.style.right = ''; bwin.style.bottom = ''; }
   }
   function setBuddy(mode) { state.buddy = mode; save(); applyBuddy(); renderChrome(); }
   $('#bwin-min').addEventListener('click', () => setBuddy('min'));
   $('#bwin-max').addEventListener('click', () => setBuddy(state.buddy === 'max' ? 'normal' : 'max'));
   $('#btask').addEventListener('click', () => setBuddy('normal'));
-  // drag by the title bar
-  const bar = $('#bwin-bar');
-  let drag = null;
-  bar.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button') || state.buddy !== 'normal') return;
-    const r = bwin.getBoundingClientRect(); const pr = phone.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, pr, w: r.width, h: r.height };
-    bar.setPointerCapture(e.pointerId);
-  });
-  bar.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const x = Math.max(0, Math.min(drag.pr.width - drag.w, e.clientX - drag.pr.left - drag.dx));
-    const y = Math.max(66, Math.min(drag.pr.height - drag.h - 60, e.clientY - drag.pr.top - drag.dy));
-    state.pos = { x: Math.round(x), y: Math.round(y) };
-    applyBuddy();
-  });
-  const endDrag = () => { if (drag) { drag = null; save(); } };
-  bar.addEventListener('pointerup', endDrag);
-  bar.addEventListener('pointercancel', endDrag);
 
   /* ───── modal ───── */
   const modal = $('#modal');

@@ -45,10 +45,8 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
     </button>
 
-    <!-- view tabs -->
-    <nav class="tabs" id="tabs"></nav>
-
-    <!-- buddy card (the character lives here); drag the handle to move it -->
+    <!-- buddy dock (the character lives here): a strip between the content and the tabs.
+         Expanded, it becomes a large overlay window; collapsed, a small round button. -->
     <div class="bwin" id="bwin">
       <div class="bwin-bar" id="bwin-bar">
         <span class="mood-dot" aria-hidden="true"></span>
@@ -58,13 +56,20 @@
         <button type="button" id="bwin-min" aria-label="Collapse"><svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
       </div>
       <div class="stage" id="stage" aria-label="Buddy. Tap to interact."></div>
+      <!-- docked speech: the latest line, clamped to two lines; tap (or Enter) to read all of it -->
+      <p class="bline" id="bline"></p>
     </div>
     <!-- collapsed buddy: a small round button -->
     <button type="button" class="btask" id="btask" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M8.5 5.5L7 1.8M15.5 5.5L17 1.8"/><circle cx="9.3" cy="12.5" r="1.1"/><circle cx="14.7" cy="12.5" r="1.1"/><path d="M10 16.2c1.2.9 2.8.9 4 0"/></svg>
     </button>
 
-    <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
+    <!-- view tabs -->
+    <nav class="tabs" id="tabs"></nav>
+
+    <div class="bubble" id="bubble"></div>
+    <!-- what the buddy says, announced once as plain text (the line and bubble type it in visually) -->
+    <span class="sr-only" id="bsay" role="status" aria-live="polite"></span>
     <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

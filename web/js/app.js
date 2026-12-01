@@ -22,6 +22,8 @@ const settings = loadSettings();
 const ch = new CharacterController({
   stage: document.getElementById('stage'),
   bubble: document.getElementById('bubble'),
+  line: document.getElementById('bline'),
+  voice: document.getElementById('bsay'),
   phone,
   fxLayer: document.getElementById('fx-layer'),
 });

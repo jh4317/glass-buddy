@@ -112,12 +112,20 @@ export class Live2DRenderer {
     if (!this.model) return;
     const w = this.stage.clientWidth;
     const h = this.stage.clientHeight;
-    // The character lives in the BUDDY.EXE window: frame head-to-chest and fill the window.
-    const { windowCrop = 0.42 } = this.map.layout || {};
-    const crop = windowCrop;
+    if (!w || !h) return; // buddy collapsed (display:none): keep the last canvas and scale
+    // Pixi's resizeTo only follows window resizes; the stage also changes size when the
+    // buddy switches between the dock and the expanded window, so resize the canvas here too.
+    this.app?.resize?.();
+    // Expanded window: frame head-to-chest (layout.windowCrop). Docked strip: a tight face
+    // close-up (layout.dockCrop) in a small square, pulled up past the model's empty top margin
+    // (layout.dockOffsetY, a fraction of the stage height), with a looser width cap.
+    const { windowCrop = 0.42, dockCrop = 0.21, dockOffsetY = -0.08 } = this.map.layout || {};
+    const docked = !this.stage.closest('.phone')?.classList.contains('buddy-max');
+    const crop = docked ? dockCrop : windowCrop;
+    this._crop = crop;
     const bottom = h;
-    const y0 = h * 0.06;
-    const s = Math.min((bottom - y0) / (this.baseH * crop), (w * 1.6) / this.baseW);
+    const y0 = h * (docked ? dockOffsetY : 0.06);
+    const s = Math.min((bottom - y0) / (this.baseH * crop), (w * (docked ? 4 : 1.6)) / this.baseW);
     this.model.anchor.set(0.5, 0);
     this.model.scale.set(s);
     this.model.x = w / 2;
@@ -169,7 +177,7 @@ export class Live2DRenderer {
     // Fall back to a slimmer box so empty canvas corners still count as "empty space".
     const inset = b.width * 0.22;
     if (p.x < b.x + inset || p.x > b.x + b.width - inset || p.y < b.y || p.y > b.y + b.height) return null;
-    return (p.y - b.y) / (b.height * (this.map.layout?.windowCrop || 0.42)) < 0.5 ? 'head' : 'body';
+    return (p.y - b.y) / (b.height * (this._crop || this.map.layout?.windowCrop || 0.42)) < 0.5 ? 'head' : 'body';
   }
 
   getHeadAnchor() {

@@ -47,7 +47,9 @@ h1, h2, h3, p { margin: 0; }
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  --dock-h: 78px; /* height of the docked buddy strip; 0 when it is not in the layout */
 }
+.phone.buddy-min, .phone.buddy-hidden, .phone.buddy-max { --dock-h: 0px; }
 @media (max-width: 520px) {
   body { display: block; }
   .phone { width: 100vw; height: 100dvh; border: 0; box-shadow: none; }
@@ -93,7 +95,7 @@ h1, h2, h3, p { margin: 0; }
 .fab {
   position: absolute;
   right: 12px;
-  bottom: calc(80px + var(--safe-bottom));
+  bottom: calc(80px + var(--dock-h) + var(--safe-bottom)); /* sits above the buddy dock */
   z-index: 6;
   width: 56px;
   height: 56px;
@@ -115,14 +117,13 @@ h1, h2, h3, p { margin: 0; }
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: 230px; /* room to scroll cards above the buddy window */
+  padding-bottom: 84px; /* room to scroll the last card above the + button */
   background-color: var(--paper);
   background-image:
     linear-gradient(rgba(31, 59, 255, 0.06) 1px, transparent 1px),
     linear-gradient(90deg, rgba(31, 59, 255, 0.06) 1px, transparent 1px);
   background-size: 16px 16px;
 }
-.phone.buddy-min .content, .phone.buddy-hidden .content { padding-bottom: 24px; }
 
 /* ───────── tabs ───────── */
 .tabs {
@@ -411,22 +412,51 @@ button.tile:active { transform: translate(2px, 2px); box-shadow: none; }
 .legend { font: 600 11px var(--mono); color: var(--ink-soft); padding: 6px 10px 0; }
 .hint { font-size: 12.5px; color: var(--ink-soft); padding: 8px 2px; }
 
-/* ───────── buddy window ───────── */
+/* ───────── buddy dock ───────── */
+/* Docked (default): a full-width strip between .content and .tabs, so it never covers a card.
+   Left: the character's face. Right: a slim header and the latest line of speech. */
 .bwin {
-  position: absolute;
-  left: 10px;
-  bottom: calc(80px + var(--safe-bottom));
-  width: 148px;
-  height: 204px;
+  position: relative;
+  flex-shrink: 0;
+  min-height: var(--dock-h);
+  max-height: 168px;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--dock-h) minmax(0, 1fr);
+  grid-template-rows: 26px auto;
   background: var(--paper);
-  border: var(--line);
-  box-shadow: 4px 4px 0 var(--ink);
+  border-top: var(--line);
 }
-/* card header doubles as a drag handle */
-.bwin-bar { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 4px 0 8px; background: var(--paper); border-bottom: var(--line); cursor: grab; touch-action: none; }
+.bwin-bar { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 2px 0 10px; background: var(--paper); }
+.bline {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start; /* don't stretch to the row, or a clamped 3rd line shows below the 2nd */
+  margin: 0 0 8px; /* bottom gap as margin, not padding, so a clamped 3rd line can't peek through */
+  padding: 2px 12px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.38;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  transition: opacity 0.4s;
+}
+.bline.stale { opacity: 0.5; }                 /* the line's moment is over, but it stays readable */
+.bline.more { cursor: pointer; }               /* clamped: tap to read the rest */
+.bline.open { -webkit-line-clamp: unset; line-clamp: unset; max-height: 142px; overflow-y: auto; }
+.bline.more:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+/* the + button sits at the dock's resting height; hide it while a long line is open */
+.phone:has(.bline.open) .fab { opacity: 0; pointer-events: none; }
+/* divider between face and text, drawn on the dock so it runs full height when a line is open */
+.bwin::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--dock-h) - 2px); border-left: var(--line); pointer-events: none; z-index: 1; }
+.phone.buddy-max .bwin::before { display: none; }
+/* text for screen readers only (the typed-in characters are hidden from them) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .mood-dot { width: 8px; height: 8px; flex-shrink: 0; background: var(--blue); }
 #bwin-title { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bwin-bar button { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; background: var(--paper); color: var(--ink); border: 0; }
@@ -434,7 +464,9 @@ button.tile:active { transform: translate(2px, 2px); box-shadow: none; }
 .bwin-bar button:active { background: var(--tint); }
 .stage {
   position: relative;
-  flex: 1;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  height: var(--dock-h);
   overflow: hidden;
   touch-action: none;
   cursor: pointer;
@@ -444,7 +476,22 @@ button.tile:active { transform: translate(2px, 2px); box-shadow: none; }
     linear-gradient(90deg, rgba(31, 59, 255, 0.09) 1px, transparent 1px);
   background-size: 12px 12px;
 }
-.phone.buddy-max .bwin { left: 10px; right: 10px; top: calc(70px + var(--safe-top)); bottom: calc(80px + var(--safe-bottom)); width: auto; height: auto; }
+/* Expanded: a large window over the content (as before); speech goes to the floating .bubble */
+.phone.buddy-max .bwin {
+  position: absolute;
+  left: 10px; right: 10px;
+  top: calc(70px + var(--safe-top));
+  bottom: calc(80px + var(--safe-bottom));
+  min-height: 0; max-height: none;
+  display: flex;
+  flex-direction: column;
+  border: var(--line);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.phone.buddy-max .bwin-bar { height: 32px; padding: 0 4px 0 8px; border-bottom: var(--line); }
+.phone.buddy-max .stage { flex: 1; height: auto; }
+.phone.buddy-max .bline { display: none; }
+.phone:not(.buddy-max) .bubble { display: none; }
 .phone.buddy-min .bwin, .phone.buddy-hidden .bwin { display: none; }
 .phone.buddy-min .bubble, .phone.buddy-hidden .bubble, .phone.buddy-hidden .fx-layer { display: none; }
 /* collapsed buddy: round face button */
@@ -469,8 +516,9 @@ button.tile:active { transform: translate(2px, 2px); box-shadow: none; }
 .btask:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 
 /* character inside the window */
-.char.sprite { position: absolute; left: 50%; bottom: -4%; height: 112%; aspect-ratio: 320 / 480; transform: translateX(-50%); }
-.phone.buddy-max .char.sprite { height: 92%; bottom: 2%; }
+/* docked: a face-and-shoulders close-up; expanded: the whole body */
+.char.sprite { position: absolute; left: 50%; top: -14%; height: 205%; aspect-ratio: 320 / 480; transform: translateX(-50%); }
+.phone.buddy-max .char.sprite { top: auto; height: 92%; bottom: 2%; }
 .char.sprite svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .char.live2d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
