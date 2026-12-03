@@ -3,6 +3,7 @@
 import { SpriteRenderer } from './sprite.js';
 import { Live2DRenderer } from './live2d.js';
 import { t } from '../i18n.js';
+import { speak, stopSpeaking } from '../speech.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -31,6 +32,7 @@ export class CharacterController {
     this._taps = [];
     this._briefing = '';
     this._inReaction = false;
+    this.speakAloud = false; // voice feedback (settings.tts)
     this._bindInput();
   }
 
@@ -41,6 +43,7 @@ export class CharacterController {
     this._emoTimer = null;
     this._inReaction = false;
     this.bubble.classList.remove('show');
+    if (this.speakAloud) stopSpeaking();
     if (this.voice) this.voice.textContent = '';
     if (this.line) {
       this.line.replaceChildren();
@@ -159,11 +162,13 @@ export class CharacterController {
     }
     this._syncLine();
   }
-  say(text, ms = 3800, { isBriefing = false } = {}) {
+  // silent: show the line but don't read it aloud (the caller speaks it itself)
+  say(text, ms = 3800, { isBriefing = false, silent = false } = {}) {
     if (!this.renderer) return;
     clearTimeout(this._sayTimer);
     this._inReaction = !isBriefing;
     if (this.voice) this.voice.textContent = text;
+    if (this.speakAloud && !silent) speak(text, { pitch: 1.2 }); // a slightly higher buddy voice
     if (this._docked()) {
       // docked: the line stays after its moment (dimmed on sub-tabs, or returns to the live briefing on home)
       this.bubble.classList.remove('show');

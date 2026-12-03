@@ -21,6 +21,7 @@
 | `dev-server.py` | 브라우저 개발 서버 (포트 5174). `.env`의 키를 붙여 모델 요청을 중계 |
 | `src-tauri/` | Tauri 2 앱 (Rust). 키 보관 + 모델 REST 호출 |
 | `tools/build_standalone.py` | `web/`을 `dist/glass-buddy.html` 한 파일로 묶음 (file://로 실행). `web/` 소스는 건드리지 않음 |
+| `web/js/speech.js`, `tools/tts_server.py` | 버디 음성. 음성 서버(MeloTTS, 포트 5176, `dev-server.py`의 `/api/tts`)가 있으면 그걸, 없으면 브라우저 음성. 서버는 저장소 밖 Python 3.10 환경에서 실행 (`README.md` 1-2) |
 
 ## 지켜야 할 것
 

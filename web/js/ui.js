@@ -2,6 +2,7 @@
 // forms (task, bucket, teams, settings) and the BUDDY.EXE window. All text goes through i18n.
 import { store, ymd, toDate, daysUntil, addDays, STATUSES } from './schedule.js';
 import { t, tx, getLang, setLang, onLang } from './i18n.js';
+import { speak, stopSpeaking, ttsSupported } from './speech.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -539,6 +540,9 @@ export function initUI({ phone, settings, onSettings, onContextChange }) {
       <div class="field"><span>${esc(t('settings.lang'))}</span>${seg('lang', getLang(), [['ko', '한국어'], ['en', 'English']])}</div>
       <div class="field"><span>${esc(t('settings.buddy'))}</span>${seg('hidden', settings.hidden ? 'hide' : 'show', [['show', t('settings.show')], ['hide', t('settings.hide')]])}</div>
       <div class="field"><span>${esc(t('settings.style'))}</span>${seg('renderer', settings.renderer, [['sprite', t('settings.sprite')], ['live2d', 'Live2D']])}</div>
+      <div class="field"><span>${esc(t('settings.voice'))}</span>${ttsSupported
+        ? `${seg('tts', settings.tts ? 'on' : 'off', [['on', t('settings.on')], ['off', t('settings.off')]])}<small class="hint">${esc(t('settings.voiceHint'))}</small>`
+        : `<small class="hint">${esc(t('settings.noVoice'))}</small>`}</div>
       <div class="field"><span>${esc(t('settings.model'))}</span><div class="row-in"><input class="input mono" name="modelUrl" value="${esc(settings.modelUrl || '')}"><button type="button" class="btn" data-act="load-model">${esc(t('settings.load'))}</button></div>
         <small class="hint" id="rs-line">${esc(rendererStatus)}</small></div>
       <div class="actions"><button type="button" class="btn danger" data-act="reset">${esc(t('settings.reset'))}</button></div>
@@ -548,6 +552,12 @@ export function initUI({ phone, settings, onSettings, onContextChange }) {
       if (e.target.name === 'lang') { setLang(e.target.value); settingsModal(); }
       if (e.target.name === 'hidden') { onSettings({ hidden: e.target.value === 'hide' }); toast(e.target.value === 'hide' ? t('toast.hidden') : t('toast.shown')); renderAll(); }
       if (e.target.name === 'renderer') onSettings({ renderer: e.target.value });
+      if (e.target.name === 'tts') {
+        const on = e.target.value === 'on';
+        onSettings({ tts: on });
+        // speaking right away, inside this tap, also unlocks speech in browsers that need a gesture
+        if (on) speak(t('settings.voiceTest'), { pitch: 1.2, recheck: true }); else stopSpeaking();
+      }
     });
     f.querySelector('[data-act="load-model"]').addEventListener('click', () => onSettings({ renderer: 'live2d', modelUrl: f.modelUrl.value.trim() }));
     f.querySelector('[data-act="reset"]').addEventListener('click', () => { if (confirm(t('settings.confirmReset'))) { store.reset(); state.bucketId = null; closeModal(); } });

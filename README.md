@@ -11,6 +11,7 @@
 | `src-tauri/` | PC·휴대폰 앱 껍데기 (Tauri 2, Rust). 키 보관 + 모델 호출 |
 | `dev-server.py` | 브라우저 개발용 서버. 키는 `.env`에서 읽음 |
 | `tools/build_standalone.py` | `web/`을 HTML 파일 하나로 묶음 (서버 없이 더블클릭으로 실행) |
+| `tools/tts_server.py` | 버디 음성 서버 (MeloTTS, 선택). 켜 두면 자연스러운 목소리로 말함 |
 
 ## 1. 브라우저로 개발
 
@@ -31,6 +32,38 @@ python tools/build_standalone.py
 - `web/`을 고친 뒤에는 다시 실행해야 반영됩니다. `dist/`는 git에 올리지 않습니다.
 - 에이전트는 키를 가진 서버나 앱이 필요해서 이 파일에서는 꺼져 있습니다.
 - 일정 데이터는 브라우저마다, 그리고 열어 둔 방식(파일 / dev 서버)마다 따로 저장됩니다.
+
+## 1-2. 버디 음성 (MeloTTS, 선택)
+
+설정 → 음성 피드백을 켜면 버디가 대사를 소리 내어 읽습니다. 기본은 브라우저 음성이고, 아래 음성 서버를 켜 두면 오픈소스 [MeloTTS](https://github.com/myshell-ai/MeloTTS)(MIT)의 자연스러운 한국어/영어 목소리로 바뀝니다. 서버가 꺼져 있으면 자동으로 브라우저 음성을 씁니다. 음성은 이 PC에서 만들어지고 밖으로 나가지 않습니다.
+
+MeloTTS는 PyTorch가 필요해서 저장소 밖에 Python 3.10 환경을 따로 만듭니다 (처음 한 번, 약 4GB):
+
+```
+python -m pip install --user uv
+uv python install 3.10
+mkdir C:\Users\<사용자>\tools\melotts
+cd C:\Users\<사용자>\tools\melotts
+git clone https://github.com/myshell-ai/MeloTTS.git src
+git -C src checkout 2091453
+uv venv --python 3.10 .venv
+uv pip install --python .venv\Scripts\python.exe torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+uv pip install --python .venv\Scripts\python.exe -e src
+uv pip uninstall --python .venv\Scripts\python.exe mecab-python3 unidic
+uv pip install --python .venv\Scripts\python.exe python-mecab-ko
+```
+
+- NVIDIA 그래픽카드가 없으면 torch 줄에서 `--index-url ...`을 빼세요 (CPU로도 돌아가지만 느립니다).
+- `mecab-python3`(일본어)를 지우는 이유: Windows에서 한국어 분석기(`python-mecab-ko`)와 폴더 이름이 겹칩니다. 서버는 일본어를 쓰지 않습니다.
+- `2091453`(2024-12-24)은 `tools/tts_server.py`의 Windows 우회를 시험한 MeloTTS 버전입니다. 더 새 버전을 쓰다가 서버가 시작할 때 `ImportError`가 나면, `melo/text/japanese.py`에서 다른 파일이 가져다 쓰는 함수가 늘었는지 보고 `tts_server.py`의 스텁에 추가하세요.
+
+실행 (개발 서버와 함께 켜 두기):
+
+```
+C:\Users\<사용자>\tools\melotts\.venv\Scripts\python.exe tools\tts_server.py
+```
+
+처음 실행하면 한국어 모델(약 0.6GB)을 Hugging Face에서 받습니다. 그 뒤로는 한 문장에 0.3초 정도 걸립니다 (RTX 5080 기준). 포트는 5176이고, `dev-server.py`가 `/api/tts`로 중계합니다.
 
 ## 2. PC 앱 (Windows)
 

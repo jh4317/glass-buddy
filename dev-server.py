@@ -99,6 +99,32 @@ def call_gemini(req):
         raise UpstreamError(502, "network error reaching the Gemini API")
 
 
+# Optional local voice server (tools/tts_server.py, MeloTTS). Without it the page uses the
+# browser's own voice, so every failure here is quiet.
+TTS_URL = os.environ.get("GLASSBUDDY_TTS_URL", "http://127.0.0.1:5176")
+TTS_MAX_BODY = 16 * 1024  # a spoken line is a few hundred characters at most
+
+
+def tts_health():
+    try:
+        with urllib.request.urlopen(f"{TTS_URL}/health", timeout=1.5) as r:
+            return json.loads(r.read()).get("ok") is True
+    except Exception:
+        return False
+
+
+def tts_wav(body):
+    """Forward a {"text", "lang", "speed"} request; returns WAV bytes or raises UpstreamError."""
+    req = urllib.request.Request(f"{TTS_URL}/tts", data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        raise UpstreamError(e.code, "voice server error")
+    except urllib.error.URLError:
+        raise UpstreamError(503, "voice server is not running")
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=WEB, **kw)
@@ -121,18 +147,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/status":
             return self._json(200, {"claude": claude_key(), "gemini": bool(gemini_key())})
+        if self.path == "/api/tts/status":
+            return self._json(200, {"ok": tts_health()})
         return super().do_GET()
 
     def do_POST(self):
-        provider = self.path.removeprefix("/api/model/")
-        if provider not in ("claude", "gemini"):
-            return self.send_error(404)
-        # only this page may spend your API credits: no cross-site posts
+        # only this page may use the model keys or the voice server: no cross-site posts
         origin = self.headers.get("Origin")
         if origin and origin not in (f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
             return self._json(403, {"error": "forbidden origin"})
         if "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._json(415, {"error": "expected JSON"})
+        if self.path == "/api/tts":
+            return self._tts()
+        provider = self.path.removeprefix("/api/model/")
+        if provider not in ("claude", "gemini"):
+            return self.send_error(404)
         try:
             req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
             text = call_claude(req) if provider == "claude" else call_gemini(req)
@@ -148,8 +178,25 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             print(f"[model] {provider}: {type(e).__name__}: {e}")
             return self._json(500, {"error": f"{type(e).__name__}"})
 
+    def _tts(self):
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._json(400, {"error": "bad Content-Length"})
+        if size > TTS_MAX_BODY:
+            return self._json(413, {"error": "request too large"})
+        try:
+            wav = tts_wav(self.rfile.read(size) or b"{}")
+        except UpstreamError as e:
+            return self._json(e.status if 400 <= e.status < 600 else 502, {"error": str(e)})
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Length", str(len(wav)))
+        self.end_headers()
+        self.wfile.write(wav)
+
 
 if __name__ == "__main__":
     print(f"Glass Buddy dev server: http://localhost:{PORT}")
-    print(f"  Claude key: {claude_key()}  Gemini key: {bool(gemini_key())}")
+    print(f"  Claude key: {claude_key()}  Gemini key: {bool(gemini_key())}  Voice server: {tts_health()}")
     http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

@@ -11,7 +11,8 @@ const SETTINGS_KEY = 'glassbuddy.settings.v1';
 const DEFAULT_MODEL = 'https://cdn.jsdelivr.net/gh/Live2D/CubismWebSamples@develop/Samples/Resources/Haru/Haru.model3.json';
 
 function loadSettings() {
-  const base = { renderer: 'sprite', modelUrl: DEFAULT_MODEL, hidden: false };
+  // tts: read the buddy's lines aloud (off by default; browsers only allow speech after a tap)
+  const base = { renderer: 'sprite', modelUrl: DEFAULT_MODEL, hidden: false, tts: false };
   try { return { ...base, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return base; }
 }
 function saveSettings(s) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* ignore */ } }
@@ -27,6 +28,7 @@ const ch = new CharacterController({
   phone,
   fxLayer: document.getElementById('fx-layer'),
 });
+ch.speakAloud = !!settings.tts;
 
 let reactions = null;
 const ui = initUI({
@@ -36,7 +38,9 @@ const ui = initUI({
     Object.assign(settings, patch);
     if (!settings.modelUrl) settings.modelUrl = DEFAULT_MODEL;
     saveSettings(settings);
-    applyRenderer();
+    ch.speakAloud = !!settings.tts;
+    // only reload the character when something about it changed (not for the voice toggle)
+    if (['renderer', 'modelUrl', 'hidden'].some((k) => k in patch)) applyRenderer();
   },
   onContextChange() {
     reactions?.refreshBriefing();

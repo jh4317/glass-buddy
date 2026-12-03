@@ -4,6 +4,7 @@
 import { store, STATUSES, ymd, hm, daysUntil } from './schedule.js';
 import { getLang, onLang, tx } from './i18n.js';
 import { modelTurn, keyStatus, setKey, isApp, CLAUDE_MODEL, GEMINI_DEFAULT } from './llm.js';
+import { speak as speakOut, stopSpeaking, ttsSupported } from './speech.js';
 
 const PREF = 'glassbuddy.agent.v1';
 const MAX_STEPS = 8;
@@ -405,7 +406,8 @@ export function initAgent({ ui, ch }) {
       pending.remove();
       if (reply) {
         line('bot', reply);
-        ch.say(reply.length > 90 ? `${reply.slice(0, 88)}…` : reply, 4200);
+        // the console reads the full reply itself (below), so the buddy shows it without speaking
+        ch.say(reply.length > 90 ? `${reply.slice(0, 88)}…` : reply, 4200, { silent: st.voice });
         speak(reply);
       }
     } catch (e) {
@@ -426,12 +428,8 @@ export function initAgent({ ui, ch }) {
 
   /* voice out */
   function speak(text) {
-    if (!st.voice || !('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = getLang() === 'ko' ? 'ko-KR' : 'en-US';
-    u.rate = 1.05;
-    speechSynthesis.speak(u);
+    if (!st.voice || !ttsSupported) return;
+    speakOut(text);
   }
 
   /* voice in */
@@ -460,7 +458,7 @@ export function initAgent({ ui, ch }) {
     };
     root.classList.add('listening');
     setState('listen');
-    speechSynthesis?.cancel?.();
+    stopSpeaking();
     rec.start();
   }
 
@@ -481,7 +479,7 @@ export function initAgent({ ui, ch }) {
     const problem = providerProblem();
     if (problem) line('err', problem);
   });
-  $('#ag-voice').addEventListener('click', () => { st.voice = !st.voice; if (!st.voice) speechSynthesis?.cancel?.(); savePref(); label(); });
+  $('#ag-voice').addEventListener('click', () => { st.voice = !st.voice; if (!st.voice) stopSpeaking(); savePref(); label(); });
   $('#ag-key').addEventListener('click', async () => { await checkServer(); keyForm(); });
   $('#ag-clear').addEventListener('click', () => { if (st.busy) return; st.history = []; hello(); chips(); });
   $('#ag-close').addEventListener('click', () => setOpen(false));
