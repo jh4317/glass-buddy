@@ -2,7 +2,7 @@
 import { store } from './schedule.js';
 import { initUI } from './ui.js';
 import { CharacterController } from './character/index.js';
-import { startReactions, isNight } from './reactions.js';
+import { startReactions, isNight, buildBriefing } from './reactions.js';
 import { t, onLang } from './i18n.js';
 import { initAgent } from './agent.js';
 
@@ -77,6 +77,8 @@ function applyRenderer() {
 const agent = initAgent({ ui, ch });
 
 ch.baseline = isNight() ? 'sleepy' : 'idle';
+// Fill the briefing card now; loading Live2D from the CDN can take a few seconds.
+if (!settings.hidden) ch.setBriefing(buildBriefing(store, store.bucket(ui.currentBucketId())));
 await applyRenderer();
 reactions = startReactions(ch, store, { getBucket: () => store.bucket(ui.currentBucketId()) });
 ch.syncView();

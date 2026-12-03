@@ -133,7 +133,8 @@ export class CharacterController {
   /** Update the resting schedule briefing displayed in the home buddy hero. */
   setBriefing(text) {
     this._briefing = text || '';
-    if (!this.line || !this.renderer) return;
+    // No renderer is needed to show text: the briefing appears while Live2D is still loading.
+    if (!this.line || this.kind === 'hidden') return;
     if (!this._inReaction && this._docked()) {
       if (this.line.dataset.text !== this._briefing) {
         this._renderLine(this._briefing, { animate: false });
