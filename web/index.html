@@ -13,7 +13,7 @@
 <body>
   <div class="rotate-hint">Portrait only / 세로 화면 전용</div>
 
-  <main class="phone" id="phone" data-view="bucket">
+  <main class="phone" id="phone" data-view="home">
     <!-- mobile top app bar: current bucket on the left, actions on the right -->
     <header class="appbar">
       <button type="button" class="ab-title" data-act="buckets" id="ab-title">
@@ -38,15 +38,8 @@
       </div>
     </header>
 
-    <section class="content" id="content" aria-live="polite"></section>
-
-    <!-- add task -->
-    <button type="button" class="fab" data-act="new" id="fab">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
-    </button>
-
-    <!-- buddy dock (the character lives here): a strip between the content and the tabs.
-         Expanded, it becomes a large overlay window; collapsed, a small round button. -->
+    <!-- buddy panel: top briefing hero on Home, bottom docked strip on other tabs.
+         Moved between #content and #tabs by ui.js so DOM/focus order matches the screen. -->
     <div class="bwin" id="bwin">
       <div class="bwin-bar" id="bwin-bar">
         <span class="mood-dot" aria-hidden="true"></span>
@@ -56,9 +49,17 @@
         <button type="button" id="bwin-min" aria-label="Collapse"><svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
       </div>
       <div class="stage" id="stage" aria-label="Buddy. Tap to interact."></div>
-      <!-- docked speech: the latest line, clamped to two lines; tap (or Enter) to read all of it -->
+      <!-- docked speech: live schedule briefing on Home, or 2-line clamped speech on sub-tabs -->
       <p class="bline" id="bline"></p>
     </div>
+
+    <section class="content" id="content" aria-live="polite"></section>
+
+    <!-- add task -->
+    <button type="button" class="fab" data-act="new" id="fab">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+    </button>
+
     <!-- collapsed buddy: a small round button -->
     <button type="button" class="btask" id="btask" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M8.5 5.5L7 1.8M15.5 5.5L17 1.8"/><circle cx="9.3" cy="12.5" r="1.1"/><circle cx="14.7" cy="12.5" r="1.1"/><path d="M10 16.2c1.2.9 2.8.9 4 0"/></svg>

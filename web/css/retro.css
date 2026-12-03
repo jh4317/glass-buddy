@@ -47,9 +47,10 @@ h1, h2, h3, p { margin: 0; }
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  --dock-h: 78px; /* height of the docked buddy strip; 0 when it is not in the layout */
+  --dock-h: 78px; /* height of the bottom docked buddy strip; 0 when it is not at the bottom */
+  --hero-w: 132px; /* character stage width in the top home briefing hero */
 }
-.phone.buddy-min, .phone.buddy-hidden, .phone.buddy-max { --dock-h: 0px; }
+.phone[data-view="home"], .phone.buddy-min, .phone.buddy-hidden, .phone.buddy-max { --dock-h: 0px; }
 @media (max-width: 520px) {
   body { display: block; }
   .phone { width: 100vw; height: 100dvh; border: 0; box-shadow: none; }
@@ -476,6 +477,61 @@ button.tile:active { transform: translate(2px, 2px); box-shadow: none; }
     linear-gradient(90deg, rgba(31, 59, 255, 0.09) 1px, transparent 1px);
   background-size: 12px 12px;
 }
+/* Home hero: full/upper-body character on the left, live schedule briefing card on the right */
+.phone[data-view="home"]:not(.buddy-max) .bwin {
+  height: clamp(152px, 22.5dvh, 196px);
+  min-height: 152px;
+  max-height: 196px;
+  grid-template-columns: var(--hero-w) minmax(0, 1fr);
+  grid-template-rows: 26px minmax(0, 1fr);
+  border-top: 0;
+  border-bottom: var(--line);
+  background: var(--tint);
+}
+.phone[data-view="home"]:not(.buddy-max) .bwin::before { left: calc(var(--hero-w) - 2px); }
+/* crisp retro speech tail pointing left from the briefing card toward Buddy */
+.phone[data-view="home"]:not(.buddy-max) .bwin::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--hero-w) + 7px);
+  top: 48px;
+  width: 10px;
+  height: 10px;
+  background: var(--paper);
+  border-left: var(--line);
+  border-bottom: var(--line);
+  transform: rotate(45deg);
+  pointer-events: none;
+  z-index: 2;
+}
+.phone[data-view="home"]:not(.buddy-max) .stage {
+  grid-row: 1 / 3;
+  height: 100%;
+}
+.phone[data-view="home"]:not(.buddy-max) .bwin-bar {
+  height: 26px;
+  padding: 0 4px 0 10px;
+  background: var(--paper);
+  border-bottom: var(--line);
+}
+.phone[data-view="home"]:not(.buddy-max) .bline {
+  align-self: stretch;
+  margin: 8px 10px 8px 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.44;
+  background: var(--paper);
+  border: var(--line);
+  box-shadow: 3px 3px 0 var(--ink);
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.phone[data-view="home"]:not(.buddy-max) .bline.stale { opacity: 1; }
 /* Expanded: a large window over the content (as before); speech goes to the floating .bubble */
 .phone.buddy-max .bwin {
   position: absolute;
@@ -516,8 +572,9 @@ button.tile:active { transform: translate(2px, 2px); box-shadow: none; }
 .btask:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 
 /* character inside the window */
-/* docked: a face-and-shoulders close-up; expanded: the whole body */
+/* docked (sub-tabs): face close-up; home hero & expanded: full body */
 .char.sprite { position: absolute; left: 50%; top: -14%; height: 205%; aspect-ratio: 320 / 480; transform: translateX(-50%); }
+.phone[data-view="home"]:not(.buddy-max) .char.sprite,
 .phone.buddy-max .char.sprite { top: auto; height: 92%; bottom: 2%; }
 .char.sprite svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .char.live2d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

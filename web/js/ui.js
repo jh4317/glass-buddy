@@ -43,7 +43,7 @@ export function greetingFor(h) {
 
 function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREFS) || '{}'); } catch { return {}; } }
 
-export function initUI({ phone, settings, onSettings }) {
+export function initUI({ phone, settings, onSettings, onContextChange }) {
   const p = loadPrefs();
   const state = {
     view: 'home', // the summary is always the launch screen
@@ -364,19 +364,26 @@ export function initUI({ phone, settings, onSettings }) {
     $('#content').innerHTML = html;
   }
 
-  function renderAll() { renderChrome(); renderContent(); applyBuddy(); }
+  function renderAll() { renderChrome(); renderContent(); applyBuddy(); onContextChange?.(); }
 
   /* ───── buddy dock ───── */
-  // 'normal' = docked strip above the tabs, 'max' = large overlay window, 'min' = round button.
-  // The dock has a fixed place, so the old dragged position (state.pos) is no longer applied;
-  // it stays in saved data untouched so older builds reading the same storage keep working.
+  // 'normal' = top hero briefing on home / docked strip above tabs on other views,
+  // 'max' = large overlay window, 'min' = round button.
+  // The old dragged position (state.pos) stays untouched in storage for backwards compatibility.
+  const bwin = $('#bwin');
+  const contentEl = $('#content');
+  const tabsEl = $('#tabs');
   function applyBuddy() {
+    // Move the existing #bwin node so DOM/focus order matches the visual layout (WCAG 2.4.3)
+    // without recreating the canvas/WebGL context. Only move when the slot actually changes.
+    const anchor = state.view === 'home' ? contentEl : tabsEl;
+    if (bwin.nextElementSibling !== anchor) phone.insertBefore(bwin, anchor);
     phone.classList.toggle('buddy-min', state.buddy === 'min');
     phone.classList.toggle('buddy-max', state.buddy === 'max');
     phone.classList.toggle('buddy-hidden', !!settings.hidden);
     $('#btask').hidden = !(state.buddy === 'min' && !settings.hidden);
   }
-  function setBuddy(mode) { state.buddy = mode; save(); applyBuddy(); renderChrome(); }
+  function setBuddy(mode) { state.buddy = mode; save(); applyBuddy(); renderChrome(); onContextChange?.(); }
   $('#bwin-min').addEventListener('click', () => setBuddy('min'));
   $('#bwin-max').addEventListener('click', () => setBuddy(state.buddy === 'max' ? 'normal' : 'max'));
   $('#btask').addEventListener('click', () => setBuddy('normal'));

@@ -29,6 +29,8 @@ export class CharacterController {
     this.onFallback = null;
     this.onInteract = null;
     this._taps = [];
+    this._briefing = '';
+    this._inReaction = false;
     this._bindInput();
   }
 
@@ -37,9 +39,12 @@ export class CharacterController {
     clearTimeout(this._emoTimer);
     clearTimeout(this._sayTimer);
     this._emoTimer = null;
+    this._inReaction = false;
     this.bubble.classList.remove('show');
+    if (this.voice) this.voice.textContent = '';
     if (this.line) {
       this.line.replaceChildren();
+      this.line.dataset.text = '';
       this.line.classList.remove('open', 'stale');
       this._setMore(false);
     }
@@ -112,33 +117,88 @@ export class CharacterController {
     return wrap;
   }
   _docked() { return !!this.line && !this.phone.classList.contains('buddy-max'); }
-  say(text, ms = 3800) {
+  _isHero() { return this._docked() && this.phone.dataset.view === 'home'; }
+  _renderLine(text, { animate = true } = {}) {
+    const line = this.line;
+    line.dataset.text = text;
+    if (animate) {
+      const sr = document.createElement('span');
+      sr.className = 'sr-only';
+      sr.textContent = text;
+      line.replaceChildren(this._typed(text), sr);
+    } else {
+      line.textContent = text;
+    }
+  }
+  /** Update the resting schedule briefing displayed in the home buddy hero. */
+  setBriefing(text) {
+    this._briefing = text || '';
+    if (!this.line || !this.renderer) return;
+    if (!this._inReaction && this._docked()) {
+      if (this.line.dataset.text !== this._briefing) {
+        this._renderLine(this._briefing, { animate: false });
+        this.line.classList.remove('open');
+        this.line.classList.toggle('stale', !this._isHero());
+        this._setMore(false);
+        this._syncLine();
+      }
+    }
+  }
+  /** Sync line clamping, resting briefing, and Live2D framing when switching views or buddy modes. */
+  syncView() {
+    this.renderer?.resize?.();
+    if (!this.line) return;
+    if (this._isHero()) {
+      this.line.classList.remove('open', 'stale');
+      this._setMore(false);
+      if (!this._inReaction && this._briefing && this.line.dataset.text !== this._briefing) {
+        this._renderLine(this._briefing, { animate: false });
+      }
+      return;
+    }
+    this._syncLine();
+  }
+  say(text, ms = 3800, { isBriefing = false } = {}) {
     if (!this.renderer) return;
     clearTimeout(this._sayTimer);
+    this._inReaction = !isBriefing;
     if (this.voice) this.voice.textContent = text;
     if (this._docked()) {
-      // docked: the line stays after its moment (dimmed) so the strip never goes blank
+      // docked: the line stays after its moment (dimmed on sub-tabs, or returns to the live briefing on home)
       this.bubble.classList.remove('show');
       const line = this.line;
-      line.dataset.text = text;
-      line.replaceChildren(this._typed(text));
+      this._renderLine(text, { animate: true });
       line.classList.remove('stale', 'open');
       this._setMore(false); // measured again below, or when the dock is next shown
       this._syncLine();
-      this._sayTimer = setTimeout(() => line.classList.add('stale'), ms);
+      this._sayTimer = setTimeout(() => {
+        this._inReaction = false;
+        if (this._isHero() && this._briefing && !isBriefing) {
+          this._renderLine(this._briefing, { animate: false });
+          line.classList.remove('stale', 'open');
+          this._setMore(false);
+          this._syncLine();
+        } else if (!this._isHero()) {
+          line.classList.add('stale');
+        }
+      }, ms);
       return;
     }
     this.bubble.replaceChildren(this._typed(text));
     this._placeBubble();
     this.bubble.classList.add('show');
-    this._sayTimer = setTimeout(() => this.bubble.classList.remove('show'), ms);
+    this._sayTimer = setTimeout(() => {
+      this._inReaction = false;
+      this.bubble.classList.remove('show');
+    }, ms);
   }
   // Re-check whether the line is clamped. Runs after each line and whenever the line's box
   // changes size (the dock coming back from collapsed, the screen width changing).
   _syncLine() {
     const line = this.line;
-    if (!line.clientHeight) { // dock not shown (collapsed / expanded): close an open line
+    if (!line.clientHeight || this._isHero()) { // collapsed / expanded / home hero: no 2-line clamp toggle
       if (line.classList.contains('open')) line.classList.remove('open');
+      if (this._isHero()) this._setMore(false);
       return;
     }
     if (line.classList.contains('open')) return;

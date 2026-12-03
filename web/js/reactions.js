@@ -1,23 +1,64 @@
 // Schedule-aware reactions: clashes, bucket deadlines, upcoming starts, overdue work.
 import { ymd, toDate, daysUntil } from './schedule.js';
-import { t, tx } from './i18n.js';
-import { greetingFor } from './ui.js';
+import { t, tx, onLang } from './i18n.js';
+import { dlabel, greetingFor } from './ui.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const COOLDOWN = 40_000;
 export const isNight = (d = new Date()) => d.getHours() >= 23 || d.getHours() < 5;
 
-export function startReactions(ch, store) {
+/** Build a concise spoken schedule briefing for the home buddy hero. */
+export function buildBriefing(store, bucket, now = new Date()) {
+  const today = ymd(now);
+  const g = greetingFor(now.getHours());
+  const open = store.all().filter((i) => !i.done);
+  if (!open.length) return t('brief.leadClear', { g });
+
+  const dueTodayOpen = open.filter((i) => i.date === today).length;
+  let lead;
+  if (bucket) {
+    const left = store.inBucket(bucket.id).filter((i) => !i.done).length;
+    const vars = { g, name: tx(bucket.name), d: dlabel(bucket.deadline), today: dueTodayOpen, left };
+    lead = dueTodayOpen ? t('brief.leadToday', vars) : t('brief.leadBucket', vars);
+  } else {
+    lead = t('brief.leadOpen', { g, open: open.length });
+  }
+
+  const clashes = store.clashes().pairs.length;
+  const late = store.overdue().length;
+  let detail;
+  if (clashes && late) detail = t('brief.alertsBoth', { clashes, late });
+  else if (clashes) detail = t('brief.alertsClash', { clashes });
+  else if (late) detail = t('brief.alertsLate', { late });
+  else {
+    const next = store.nextUpcoming(now);
+    if (next) {
+      const when = next.date === today ? next.start : `${dlabel(next.date)} ${next.start}`;
+      detail = t('brief.next', { when, title: tx(next.title) });
+    } else {
+      detail = t('brief.smooth');
+    }
+  }
+  return `${lead} ${detail}`;
+}
+
+export function startReactions(ch, store, { getBucket } = {}) {
   const told = new Set();
   let lastSpeak = 0;
   let lastClash = -1;
 
-  function speak(emotion, text, { force = false, ms = 4200, motion } = {}) {
+  function refreshBriefing(now = new Date()) {
+    const text = buildBriefing(store, getBucket?.(), now);
+    ch.setBriefing(text);
+    return text;
+  }
+
+  function speak(emotion, text, { force = false, ms = 4200, motion, isBriefing = false } = {}) {
     if (!force && Date.now() - lastSpeak < COOLDOWN) return false;
     lastSpeak = Date.now();
     ch.emote(emotion, ms);
     if (motion) ch.motion(motion);
-    ch.say(text, ms);
+    ch.say(text, ms, { isBriefing });
     return true;
   }
 
@@ -25,6 +66,7 @@ export function startReactions(ch, store) {
     const now = new Date();
     const today = ymd(now);
     ch.setBaseline(isNight(now) ? 'sleepy' : 'idle');
+    refreshBriefing(now);
     const open = store.all().filter((i) => !i.done);
 
     // 1) something starts within 15 minutes
@@ -76,15 +118,20 @@ export function startReactions(ch, store) {
     if (isNight(now) && !told.has(nkey) && speak('sleepy', t('react.night'), { ms: 5000 })) told.add(nkey);
   }
 
-  // greeting
+  // populate briefing right away so the home speech card is never blank before the greeting fires
+  refreshBriefing();
+
+  // greeting: deliver the live schedule briefing with an entrance bounce
   setTimeout(() => {
     const now = new Date();
-    const n = store.all().filter((i) => !i.done).length;
-    const g = greetingFor(now.getHours());
-    speak(isNight(now) ? 'sleepy' : 'happy', n ? t('react.greet', { g, n }) : t('react.greetClear', { g }), { force: true, motion: 'bounce' });
+    const text = refreshBriefing(now);
+    const alertN = store.clashes().pairs.length + store.overdue().length;
+    const emo = isNight(now) ? 'sleepy' : (alertN ? 'worried' : 'happy');
+    speak(emo, text, { force: true, motion: 'bounce', ms: 4600, isBriefing: true });
   }, 900);
 
   store.subscribe((kind, item) => {
+    refreshBriefing();
     if (kind === 'toggle' && item?.done) {
       ch.cheer();
       const b = item.bucketId && store.bucket(item.bucketId);
@@ -99,8 +146,9 @@ export function startReactions(ch, store) {
     }
     setTimeout(tick, 4000);
   });
+  onLang(() => refreshBriefing());
 
   setTimeout(tick, 7000);
   setInterval(tick, 30_000);
-  return { tick };
+  return { tick, refreshBriefing };
 }

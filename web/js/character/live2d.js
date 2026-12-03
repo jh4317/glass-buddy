@@ -114,18 +114,26 @@ export class Live2DRenderer {
     const h = this.stage.clientHeight;
     if (!w || !h) return; // buddy collapsed (display:none): keep the last canvas and scale
     // Pixi's resizeTo only follows window resizes; the stage also changes size when the
-    // buddy switches between the dock and the expanded window, so resize the canvas here too.
+    // buddy switches between home hero, compact dock, and expanded window.
     this.app?.resize?.();
-    // Expanded window: frame head-to-chest (layout.windowCrop). Docked strip: a tight face
-    // close-up (layout.dockCrop) in a small square, pulled up past the model's empty top margin
-    // (layout.dockOffsetY, a fraction of the stage height), with a looser width cap.
-    const { windowCrop = 0.42, dockCrop = 0.21, dockOffsetY = -0.08 } = this.map.layout || {};
-    const docked = !this.stage.closest('.phone')?.classList.contains('buddy-max');
-    const crop = docked ? dockCrop : windowCrop;
+    const phone = this.stage.closest('.phone');
+    const isMax = !!phone?.classList.contains('buddy-max');
+    const isHero = !isMax && phone?.dataset.view === 'home';
+    // Expanded: head-to-chest (windowCrop). Home hero: upper body (heroCrop).
+    // Sub-tab dock: tight face close-up pulled up past the model's empty top margin (dockCrop).
+    const {
+      windowCrop = 0.42,
+      heroCrop = 0.46,
+      heroOffsetY = -0.02,
+      dockCrop = 0.21,
+      dockOffsetY = -0.08,
+    } = this.map.layout || {};
+    const crop = isMax ? windowCrop : isHero ? heroCrop : dockCrop;
+    const offsetY = isMax ? 0.06 : isHero ? heroOffsetY : dockOffsetY;
+    const widthCap = isMax ? 1.6 : isHero ? 2.4 : 4;
     this._crop = crop;
-    const bottom = h;
-    const y0 = h * (docked ? dockOffsetY : 0.06);
-    const s = Math.min((bottom - y0) / (this.baseH * crop), (w * (docked ? 4 : 1.6)) / this.baseW);
+    const y0 = h * offsetY;
+    const s = Math.min((h - y0) / (this.baseH * crop), (w * widthCap) / this.baseW);
     this.model.anchor.set(0.5, 0);
     this.model.scale.set(s);
     this.model.x = w / 2;

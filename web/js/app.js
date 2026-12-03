@@ -28,6 +28,7 @@ const ch = new CharacterController({
   fxLayer: document.getElementById('fx-layer'),
 });
 
+let reactions = null;
 const ui = initUI({
   phone,
   settings,
@@ -36,6 +37,10 @@ const ui = initUI({
     if (!settings.modelUrl) settings.modelUrl = DEFAULT_MODEL;
     saveSettings(settings);
     applyRenderer();
+  },
+  onContextChange() {
+    reactions?.refreshBriefing();
+    ch.syncView();
   },
 });
 
@@ -62,6 +67,8 @@ function applyRenderer() {
     const kind = await ch.use(settings.renderer, { modelUrl: settings.modelUrl });
     if (kind === settings.renderer) setStatus(kind === 'live2d' ? 'rs.live2d' : 'rs.sprite');
     ui.setBuddyName(kind === 'live2d' ? 'Haru' : '');
+    reactions?.refreshBriefing();
+    ch.syncView();
   });
   return applying;
 }
@@ -71,7 +78,8 @@ const agent = initAgent({ ui, ch });
 
 ch.baseline = isNight() ? 'sleepy' : 'idle';
 await applyRenderer();
-startReactions(ch, store);
+reactions = startReactions(ch, store, { getBucket: () => store.bucket(ui.currentBucketId()) });
+ch.syncView();
 
 // handy for poking at it from DevTools
 window.glassBuddy = { store, ch, ui, settings, agent };
