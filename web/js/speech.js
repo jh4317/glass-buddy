@@ -6,11 +6,14 @@
 import { getLang } from './i18n.js';
 
 const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
-// The voice server is only reachable when the page is served by dev-server.py (not in the
-// Tauri app, whose http://tauri.localhost has no /api — and Android's webview has no voice).
-const inApp = typeof window !== 'undefined' && !!window.__TAURI__;
-const serverPossible = !inApp && typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && typeof Audio !== 'undefined';
-export const ttsSupported = !!synth || serverPossible;
+// The voice server is reached through dev-server.py's /api/tts in the browser, and through the
+// app's tts_status / tts_speak commands in the PC app (tauri.localhost has no /api).
+// Android's webview has no system voice and no server, so voice stays hidden there.
+const tauri = () => (typeof window !== 'undefined' ? window.__TAURI__?.core : null);
+const inApp = !!tauri();
+const hasAudio = typeof Audio !== 'undefined';
+const serverPossible = hasAudio && (inApp || (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)));
+export const ttsSupported = !!synth || (serverPossible && !inApp);
 
 let voices = [];
 function loadVoices() { voices = synth?.getVoices() || []; }
@@ -52,8 +55,12 @@ async function serverUp() {
   if (server !== null && Date.now() - checkedAt < (server ? 300_000 : 30_000)) return server;
   checkedAt = Date.now();
   try {
-    const r = await fetch('/api/tts/status', { cache: 'no-store' });
-    server = r.ok && (await r.json()).ok === true;
+    if (inApp) {
+      server = (await tauri().invoke('tts_status')) === true;
+    } else {
+      const r = await fetch('/api/tts/status', { cache: 'no-store' });
+      server = r.ok && (await r.json()).ok === true;
+    }
   } catch { server = false; }
   return server;
 }
@@ -72,7 +79,12 @@ function releaseAudio() {
   audioUrl = null;
 }
 
-async function speakServer(text, lang, speed, my) {
+async function fetchWav(text, lang, speed) {
+  if (inApp) {
+    // can't be aborted; a stale result is dropped by the seq check below
+    const buf = await tauri().invoke('tts_speak', { text, lang, speed });
+    return new Blob([buf], { type: 'audio/wav' });
+  }
   pending = new AbortController();
   const r = await fetch('/api/tts', {
     method: 'POST',
@@ -81,7 +93,11 @@ async function speakServer(text, lang, speed, my) {
     signal: pending.signal,
   });
   if (!r.ok) throw new Error(`voice server ${r.status}`);
-  const blob = await r.blob();
+  return r.blob();
+}
+
+async function speakServer(text, lang, speed, my) {
+  const blob = await fetchWav(text, lang, speed);
   if (my !== seq) return;
   audioUrl = URL.createObjectURL(blob);
   audio = new Audio(audioUrl);

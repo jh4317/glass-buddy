@@ -65,9 +65,14 @@ C:\Users\<사용자>\tools\melotts\.venv\Scripts\python.exe tools\tts_server.py
 
 처음 실행하면 한국어 모델(약 0.6GB)을 Hugging Face에서 받습니다. 그 뒤로는 한 문장에 0.3초 정도 걸립니다 (RTX 5080 기준). 포트는 5176이고, `dev-server.py`가 `/api/tts`로 중계합니다.
 
+PC 앱은 음성 서버를 알아서 켜고 끕니다. 앱을 켤 때 서버가 없고 아래 두 파일이 있으면 창 없이 같이 띄우고, 메인 창을 닫으면 같이 끕니다 (직접 켜 둔 서버는 건드리지 않음). 모델을 불러오는 십몇 초 동안은 시스템 음성으로 말합니다.
+
+- Python: `%USERPROFILE%\tools\melotts\.venv\Scripts\python.exe` (환경 변수 `GLASSBUDDY_TTS_PYTHON`으로 변경)
+- 서버: 앱을 빌드한 저장소의 `tools\tts_server.py` (`GLASSBUDDY_TTS_SCRIPT`로 변경)
+
 ## 2. PC 앱 (Windows)
 
-준비물: Rust (`winget install Rustlang.Rustup`), Visual Studio Build Tools(C++), WebView2 — 이 PC에는 Rust만 없음.
+준비물: Rust (`winget install Rustlang.Rustup`), Visual Studio Build Tools(C++), WebView2 — 이 PC에는 모두 있음 (Rust 1.100, 2026-12 확인). `npm run app`은 PowerShell에서 실행하세요 (Git Bash에서는 `cargo`를 못 찾을 수 있음).
 
 ```
 npm install
