@@ -1,5 +1,23 @@
 # Glass Buddy
 
+A team schedule app with a desk-buddy character and an AI agent console. Ask the buddy in plain language ("move the LED test to Friday", "what is blocking Design?") and the agent edits your schedule through tool calls. Runs in the browser, as a Windows app, and on Android from one web codebase.
+
+<!-- TODO: add a screenshot or GIF here, e.g. ![Glass Buddy](docs/screenshot.png) -->
+
+**What it does**
+
+- **Schedule across teams**: tasks with dates, times, status, and cross-team dependencies (waiting on / handing off to another team). Five views: home briefing, deadline buckets, team folders, team-by-day lanes, and a dot calendar. Time clashes and late tasks are flagged.
+- **Agent console**: Claude or Gemini runs a tool-use loop over the schedule (`get_schedule`, `add_task`, `update_task`, `delete_task`, `add_bucket`, `open_view`, `buddy_emote`). Every tool call is validated and shown in the console as OK/FAIL.
+- **Buddy character**: a Live2D character (or a lightweight 2D sprite) that reacts to what happens, briefs you on the day, and reads its lines aloud, optionally with a local [MeloTTS](https://github.com/myshell-ai/MeloTTS) voice server.
+- **Keys stay out of the web view**: in the desktop app, API keys live in the OS credential store and model calls go through the Rust backend; in the browser, a local dev server adds the key.
+- **Korean and English** UI.
+
+**Stack**: vanilla JS/HTML/CSS, Tauri 2 (Rust), Python dev server, PixiJS + Live2D Cubism, MeloTTS.
+
+Personal project. The rest of this README (setup and build) is in Korean.
+
+---
+
 팀 일정 관리 앱 + 캐릭터 + 에이전트 콘솔(Claude / Gemini). 개인용.
 
 ## 폴더
